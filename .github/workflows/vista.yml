@@ -38,6 +38,7 @@ jobs:
       - name: Guardar
         if: always()
         run: |
+          cp $ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar fotos/ || true
           cd fotos; tail -400 salida.txt > s && mv s salida.txt; git init -q -b vista; git add .
           git -c user.name=vista -c user.email=vista@users.noreply.github.com commit -qm "Capturas de $GITHUB_SHA"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" vista
