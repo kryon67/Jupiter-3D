@@ -143,7 +143,7 @@ pub fn menu(ui: &mut Ui, tex: TextureId, _t: f32, recent: &[String], cards:&mut 
     let bottom = r.bottom()-if low {56.0} else {72.0};
     let columns = width>510.;
     let panel=Rect::from_min_max(pos2(x-8.,header.bottom()+7.),pos2(x+width+8.,bottom-5.));
-    p.rect_filled(panel,16.,Color32::from_rgba_unmultiplied(18,14,24,214));
+    p.rect_filled(panel,16.,Color32::from_rgba_unmultiplied(18,14,24,186));
     p.rect_stroke(panel,16.,Stroke::new(1.,Color32::from_white_alpha(28)),StrokeKind::Inside);
     let body_w = if columns { width*0.52 } else { width.min(740.0) };
     let left = if columns {x} else {r.center().x-body_w*0.5};
@@ -234,7 +234,7 @@ pub fn menu(ui: &mut Ui, tex: TextureId, _t: f32, recent: &[String], cards:&mut 
         ("Jupiter Studio","https://github.com/kryon67/Jupiter",include_bytes!("../assets/studio.webp")),
         ("Basado en RuForma","https://github.com/imnotnathan99-dev/RuForma-Studio",include_bytes!("../assets/ruforma.webp"))
     ];
-    let span=width.min(336.0);
+    let span=width.min(410.0);
     for (i,(title,url,bytes)) in apps.into_iter().enumerate() {
         let id=Id::new(("app-logo",title));
         let texture=ui.ctx().data(|d|d.get_temp::<TextureHandle>(id)).unwrap_or_else(|| {
@@ -248,7 +248,7 @@ pub fn menu(ui: &mut Ui, tex: TextureId, _t: f32, recent: &[String], cards:&mut 
         if q.hovered(){p.rect_filled(b,9.0,HOVER);}
         let icon=Rect::from_center_size(b.left_center()+vec2(26.0,0.0),Vec2::splat(if low {36.0} else {44.0}));
         p.image(texture.id(),icon,Rect::from_min_max(Pos2::ZERO,pos2(1.0,1.0)),Color32::WHITE);
-        p.with_clip_rect(b).text(b.left_center()+vec2(54.0,0.0),Align2::LEFT_CENTER,title,font(if width<320.0 {11.0} else {14.0}),TEXT);
+        p.with_clip_rect(b).text(b.left_center()+vec2(54.0,0.0),Align2::LEFT_CENTER,title,font(if width<320.0 {10.0} else if width<410.0 {12.0} else {14.0}),TEXT);
         if q.clicked(){ui.ctx().open_url(OpenUrl {url:url.to_owned(),new_tab:true});}
     }
     if let Some(st)=cards.choosing {

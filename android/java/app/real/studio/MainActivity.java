@@ -169,7 +169,7 @@ public final class MainActivity extends Activity {
         super.onPause();
     }
     @Override protected void onResume() { super.onResume(); rest(); screen.onResume(); screen.post(this::immerse); }
-    @Override protected void onDestroy() { if (pairing != null) pairing.dismiss(); rest(); super.onDestroy(); }
+    @Override protected void onDestroy() { rest(); super.onDestroy(); }
     /** The drawing thread still takes jobs while there is nothing to draw on. */
     private void work() { if (away) screen.queueEvent(() -> { final boolean on = Core.work(); hands.post(() -> { if (!away) return; if (on) hands.postDelayed(work, 250); else rest(); }); }); }
     private void rest() { away = false; hands.removeCallbacks(work); stopService(new Intent(this, Stay.class)); }
