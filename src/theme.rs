@@ -1,20 +1,22 @@
-//! Look and feel: black surfaces, thin lines, plain white icons. Colour is kept for the model.
+//! Jupiter's look: night-violet surfaces, soft corners, amber accents.
 use egui::*;
-pub const BG: Color32 = Color32::from_gray(9);
-pub const PANEL: Color32 = Color32::from_gray(20);
-pub const RAISED: Color32 = Color32::from_gray(39);
-pub const HOVER: Color32 = Color32::from_gray(57);
-pub const LINE: Color32 = Color32::from_gray(69);
-pub const TEXT: Color32 = Color32::from_gray(245);
-pub const DIM: Color32 = Color32::from_gray(191);
+pub const BG: Color32 = Color32::from_rgb(12, 10, 16);
+pub const PANEL: Color32 = Color32::from_rgb(22, 18, 28);
+pub const RAISED: Color32 = Color32::from_rgb(38, 32, 47);
+pub const HOVER: Color32 = Color32::from_rgb(56, 46, 66);
+pub const LINE: Color32 = Color32::from_rgb(64, 54, 74);
+pub const TEXT: Color32 = Color32::from_rgb(248, 243, 238);
+pub const DIM: Color32 = Color32::from_rgb(190, 178, 192);
 pub const HOT: Color32 = Color32::from_rgb(255, 184, 92);
 pub const AXIS: [Color32; 3] = [Color32::from_rgb(238, 72, 84), Color32::from_rgb(118, 200, 66), Color32::from_rgb(64, 138, 255)];
 
 pub const GREEN: Color32 = Color32::from_rgb(92, 220, 122);
 pub const YELLOW: Color32 = Color32::from_rgb(255, 200, 61);
-pub const RED: Color32 = Color32::from_rgb(206, 104, 32);
+pub const RED: Color32 = Color32::from_rgb(232, 124, 48);
 /// Behind whatever is picked.
-pub const PICK: Color32 = Color32::from_rgb(112, 62, 26);
+pub const PICK: Color32 = Color32::from_rgb(122, 62, 26);
+/// The main action of a window.
+pub const MAIN: Color32 = Color32::from_rgb(190, 86, 24);
 
 pub fn glyph(p: &Painter, c: Pos2, g: &str, size: f32, col: Color32) { p.text(c, Align2::CENTER_CENTER, g, font(size), col); }
 
@@ -27,7 +29,7 @@ pub fn font(s: f32) -> FontId { FontId::new(s, FontFamily::Proportional) }
 pub fn install(ctx: &Context) {
     let mut f = FontDefinitions::default();
     // Oxanium sits high in its line; bring it level with the icons.
-    let drop = FontTweak { y_offset_factor: if cfg!(minecraft) { 0.0 } else { 0.075 }, ..Default::default() };
+    let drop = FontTweak { y_offset_factor: 0.075, ..Default::default() };
     f.font_data.insert("ui".into(), FontData::from_static(include_bytes!(concat!(env!("OUT_DIR"), "/ui.ttf"))).tweak(drop).into());
     f.font_data.insert("uib".into(), FontData::from_static(include_bytes!(concat!(env!("OUT_DIR"), "/uib.ttf"))).tweak(drop).into());
     egui_phosphor::add_to_fonts(&mut f, egui_phosphor::Variant::Regular);
@@ -38,10 +40,10 @@ pub fn install(ctx: &Context) {
     let mut b = vec!["uib".to_string()];
     b.extend(rest);
     f.families.insert(FontFamily::Name("bold".into()), b);
-    let mono_face: &'static [u8] = if cfg!(minecraft) { include_bytes!(concat!(env!("OUT_DIR"), "/ui.ttf")) } else { include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf") };
+    let mono_face: &'static [u8] = include_bytes!("../assets/fonts/JetBrainsMono-Medium.ttf");
     f.font_data.insert("mono".into(), FontData::from_static(mono_face).into());
     f.families.get_mut(&FontFamily::Monospace).unwrap().insert(0, "mono".into());
-    let wide_face: &'static [u8] = if cfg!(minecraft) { include_bytes!(concat!(env!("OUT_DIR"), "/uib.ttf")) } else { include_bytes!("../assets/fonts/Michroma-Regular.ttf") };
+    let wide_face: &'static [u8] = include_bytes!("../assets/fonts/Michroma-Regular.ttf");
     f.font_data.insert("wide".into(), FontData::from_static(wide_face).into());
     let mut w = vec!["wide".to_string()];
     w.extend(f.families[&FontFamily::Proportional].clone());
@@ -62,14 +64,14 @@ pub fn install(ctx: &Context) {
     let v = &mut s.visuals;
     *v = Visuals::dark();
     v.panel_fill = PANEL;
-    v.window_fill = BG;
+    v.window_fill = PANEL;
     v.window_stroke = Stroke::new(1.0, LINE);
-    v.window_corner_radius = CornerRadius::ZERO;
-    v.menu_corner_radius = CornerRadius::ZERO;
-    v.window_shadow = Shadow { offset: [4, 5], blur: 0, spread: 0, color: Color32::from_black_alpha(190) };
+    v.window_corner_radius = CornerRadius::same(14);
+    v.menu_corner_radius = CornerRadius::same(10);
+    v.window_shadow = Shadow { offset: [0, 8], blur: 24, spread: 0, color: Color32::from_black_alpha(150) };
     v.popup_shadow = v.window_shadow;
     v.extreme_bg_color = BG;
-    v.faint_bg_color = Color32::from_rgb(8, 8, 9);
+    v.faint_bg_color = Color32::from_rgb(17, 14, 22);
     v.override_text_color = None;
     v.selection.bg_fill = PICK;
     v.selection.stroke = Stroke::new(1.5, HOT);
@@ -77,7 +79,7 @@ pub fn install(ctx: &Context) {
     v.striped = false;
     v.handle_shape = style::HandleShape::Circle;
     v.window_highlight_topmost = false;
-    let r = CornerRadius::ZERO;
+    let r = CornerRadius::same(7);
     for (w, bg, fg) in [(&mut v.widgets.inactive, RAISED, TEXT), (&mut v.widgets.hovered, HOVER, Color32::WHITE), (&mut v.widgets.active, PICK, Color32::WHITE), (&mut v.widgets.open, HOVER, Color32::WHITE), (&mut v.widgets.noninteractive, PANEL, TEXT)] {
         w.bg_fill = bg; w.weak_bg_fill = bg; w.corner_radius = r; w.expansion = 0.0;
         w.bg_stroke = Stroke::new(1.0, LINE);
@@ -102,12 +104,12 @@ pub fn since(ctx: &Context, id: Id) -> f32 {
     age
 }
 /// The house shape: a softly rounded box.
-pub fn cut(r: Rect, c: f32, fill: Color32, st: Stroke) -> Shape { Shape::Rect(epaint::RectShape::new(r, c.min(6.0), fill, st, StrokeKind::Middle)) }
+pub fn cut(r: Rect, c: f32, fill: Color32, st: Stroke) -> Shape { Shape::Rect(epaint::RectShape::new(r, c.min(12.0), fill, st, StrokeKind::Middle)) }
 /// Floating panel in the house shape.
 pub fn card<R>(ui: &mut Ui, m: impl Into<Margin>, f: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
     let i = ui.painter().add(Shape::Noop);
     let r = Frame::new().inner_margin(m).show(ui, f);
-    ui.painter().set(i, cut(r.response.rect.shrink(0.5), 2.0, Color32::from_rgba_unmultiplied(0, 0, 0, 246), Stroke::new(1.0, Color32::from_rgb(48, 48, 52))));
+    ui.painter().set(i, cut(r.response.rect.shrink(0.5), 11.0, Color32::from_rgba_unmultiplied(20, 16, 26, 240), Stroke::new(1.0, LINE)));
     r
 }
 /// Square icon button. `on` puts a plate behind it.
@@ -161,7 +163,7 @@ fn push(ui: &mut Ui, s: &str, main: bool) -> Response {
     let g = ui.painter().layout_no_wrap(s.to_string(), if main { bold(14.0) } else { font(13.5) }, Color32::PLACEHOLDER);
     let (r, p) = ui.allocate_exact_size(vec2(g.size().x + if main { 28.0 } else { 20.0 }, if main { 30.0 } else { 26.0 }), Sense::click());
     let live = en && (p.hovered() || p.has_focus());
-    let fill = if p.is_pointer_button_down_on() { PICK } else if main { Color32::from_gray(83) } else if live { HOVER } else { RAISED };
+    let fill = if p.is_pointer_button_down_on() { PICK } else if main { if live { RED } else { MAIN } } else if live { HOVER } else { RAISED };
     block(ui.painter(), r, fill, p.is_pointer_button_down_on());
     ui.painter().galley(r.center() - g.size() * 0.5 + vec2(0., if p.is_pointer_button_down_on(){1.}else{-1.}), g, fade(if live || main { Color32::WHITE } else { TEXT }, if en { 1.0 } else { 0.4 }));
     p.widget_info(|| WidgetInfo::labeled(WidgetType::Button, en, s));
@@ -170,22 +172,24 @@ fn push(ui: &mut Ui, s: &str, main: bool) -> Response {
 pub fn primary(ui: &mut Ui, s: &str) -> Response { push(ui, s, true) }
 pub fn btn(ui: &mut Ui, s: impl AsRef<str>) -> Response { push(ui, s.as_ref(), false) }
 /// Highlight for a list row.
-pub fn hilite(p: &Painter, r: Rect, k: f32) { if k > 0.0 { p.rect_filled(r, 5.0, fade(PICK, k)); } }
+pub fn hilite(p: &Painter, r: Rect, k: f32) { if k > 0.0 { p.rect_filled(r, 7.0, fade(PICK, k)); } }
 
-/// Square, two-level bevel. Pressing reverses the light and shadow.
+/// A soft key: one flat fill, a light edge on top, amber when it is on.
 pub fn block(p: &Painter, r: Rect, fill: Color32, down: bool) {
     if r.width()<5. || r.height()<5. { return; }
-    p.rect_filled(r,0.,Color32::BLACK);
-    let b=r.shrink(1.);
-    p.rect_filled(b,0.,fill);
-    let hi=Color32::from_white_alpha(if down {30} else {46});
-    let lo=Color32::from_black_alpha(140);
-    let (top,bottom)=if down {(lo,hi)}else{(hi,lo)};
-    for (a,z,c) in [(b.min,b.right_top()+vec2(0.,2.),top),(b.min,b.left_bottom()+vec2(2.,0.),top),
-        (b.left_bottom()-vec2(0.,3.),b.max,bottom),(b.right_top()-vec2(2.,0.),b.max,bottom)] {
-        p.rect_filled(Rect::from_min_max(a,z),0.,c);
-    }
+    let k=(r.height()*0.28).clamp(3.,9.);
+    p.rect_filled(r,k,fill);
+    if fill==PANEL { return; }
+    let edge=if down {fade(HOT,0.85)} else {Color32::from_white_alpha(20)};
+    p.rect_stroke(r,k,Stroke::new(1.,edge),StrokeKind::Inside);
 }
 pub fn glass(p:&Painter,r:Rect){
-    p.rect_stroke(r,0.,Stroke::new(2.,HOT),StrokeKind::Inside);
+    p.rect_stroke(r,(r.height()*0.28).clamp(3.,9.),Stroke::new(1.5,HOT),StrokeKind::Inside);
+}
+/// Fills `r` with a picture, cropped rather than stretched, holding on to its right side.
+pub fn cover(p:&Painter,tex:TextureId,size:Vec2,r:Rect){
+    if r.width()<1. || r.height()<1. {return;}
+    let k=(r.width()/size.x).max(r.height()/size.y);
+    let (u,v)=(r.width()/(size.x*k),r.height()/(size.y*k));
+    p.image(tex,r,Rect::from_min_max(pos2(1.-u,1.-v),pos2(1.,1.)),Color32::WHITE);
 }

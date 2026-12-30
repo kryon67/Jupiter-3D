@@ -1,5 +1,5 @@
 #![allow(clippy::too_many_arguments, float_literal_f32_fallback)]
-mod keyframes; mod imo; mod health; mod blocks; mod scenes; mod visitors; mod agent; mod anim; mod live; mod py; mod proportions; mod camera; mod cmds; mod csg; mod editor; mod files; mod io; mod light; mod link; mod mesh; mod modifiers; mod ops; mod panels; mod prims; mod render; mod scene; mod screens;
+mod keyframes; mod rigs; mod health; mod blocks; mod scenes; mod visitors; mod agent; mod anim; mod live; mod py; mod proportions; mod camera; mod cmds; mod csg; mod editor; mod files; mod io; mod light; mod link; mod mesh; mod modifiers; mod ops; mod panels; mod prims; mod render; mod scene; mod screens;
 mod ribbon; mod update; mod about; mod sfx; mod skin; mod drive; mod motor; mod rig; mod clips; mod tex; mod forge; mod craft; mod media; mod video; #[rustfmt::skip] mod aac_tables; mod sculpt; #[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))] mod soft; mod sound; mod theme; mod timeline; mod vfx; mod viewport;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 mod mobile;
@@ -107,7 +107,6 @@ fn model_job(mut copy:Editor,tool:&str,args:&serde_json::Value,voxel:bool)->Buil
 
 struct App {
     health: health::Monitor,
-    imo:imo::Link,
     scenes_open:bool,
     download:Option<Receiver<Result<(PathBuf,String),String>>>,
     last_build:String,
@@ -193,7 +192,7 @@ fn starter(s: Start) -> Scene {
         Start::Cube => add(Prim::Cube, [0., 0., 1.], 2.0, [0.8; 3]),
         Start::Sculpt => { let mut m = build(Prim::Cube, &Prim::Cube.defaults()); for _ in 0..5 { m = modifiers::catmull_clark(&m); } let r = 1.2; m.pos.iter_mut().for_each(|p| *p = p.normalize() * r); let mut o = Object::new("Clay", m); o.pos.z = 1.2; o.mats[0].color = [0.76, 0.62, 0.55, 1.0]; sc.objects.push(o); }
         Start::Empty | Start::Dummy => {}
-        Start::R6 | Start::R15 => imo::rig(&mut sc,s==Start::R15),
+        Start::R6 | Start::R15 => rigs::rig(&mut sc,s==Start::R15),
     }
     sc
 }
@@ -207,7 +206,7 @@ impl App {
     fn new(ctx: &Context, files: Vec<PathBuf>, skip: bool) -> Self {
         let logo = Self::look(ctx);
         let set = Settings::load();
-        let a = App { imo:Default::default(), health:Default::default(), last_build:String::new(), scenes_open:false, download:None, building:None, road: None, stage: if skip { Stage::Editor } else { Stage::Loading }, t0: -1.0, step: 0, logo, rd: None, ed: Editor::new(starter(if files.is_empty() { Start::Cube } else { Start::Empty })), view: Default::default(), cards: Default::default(), fullscreen: false, panels: Default::default(), side: true, set, jobs: vec![], search: None, keys: false, sound: Sound::new(), link: None, link_open: false, shot: None, view_rect: Rect::NOTHING, sheet: None, time: Default::default(), sun_open: false, media: Default::default(), sun_drag: false, find: String::new(), fx: None, add_at: None, presses: Default::default(), uv: false, export: None, ask: None, quit_ok: false, pending: files, music_open: false, music_err: String::new(), song: (-99.0, 0), home: false, knocks: vec![], held: Default::default(), away: Away { lost: if MOBILE { Self::lost() } else { None }, ..Default::default() }, refused: (String::new(), -99.0) };
+        let a = App { health:Default::default(), last_build:String::new(), scenes_open:false, download:None, building:None, road: None, stage: if skip { Stage::Editor } else { Stage::Loading }, t0: -1.0, step: 0, logo, rd: None, ed: Editor::new(starter(if files.is_empty() { Start::Cube } else { Start::Empty })), view: Default::default(), cards: Default::default(), fullscreen: false, panels: Default::default(), side: true, set, jobs: vec![], search: None, keys: false, sound: Sound::new(), link: None, link_open: false, shot: None, view_rect: Rect::NOTHING, sheet: None, time: Default::default(), sun_open: false, media: Default::default(), sun_drag: false, find: String::new(), fx: None, add_at: None, presses: Default::default(), uv: false, export: None, ask: None, quit_ok: false, pending: files, music_open: false, music_err: String::new(), song: (-99.0, 0), home: false, knocks: vec![], held: Default::default(), away: Away { lost: if MOBILE { Self::lost() } else { None }, ..Default::default() }, refused: (String::new(), -99.0) };
         a.send_songs();
         a
     }
@@ -281,7 +280,6 @@ impl App {
     /// The phone's back button. False if there is nothing left to go back from.
     #[cfg(any(target_os = "android", target_os = "ios"))]
     fn back(&mut self) -> bool {
-        if self.imo.open {self.imo.open=false;return true;}
         if std::mem::take(&mut self.music_open) || std::mem::take(&mut self.fullscreen) { return true; }
         if self.stage != Stage::Editor { return false; }
         if self.ask.is_some() { self.ask = None; }
@@ -375,7 +373,7 @@ impl App {
         line(if s.artist.is_empty() { "Unknown artist" } else { &s.artist }, font(12.5), DIM, r.top() + 30.0);
         ctx.request_repaint();
     }
-    fn go(&mut self, s: Stage, now: f64) { self.imo=Default::default(); self.view.stop_pad(); self.fullscreen=false; self.sheet=None; self.cards.clear(); self.view.guests.reset_view(); self.last_build.clear(); self.stage = s; self.t0 = now; }
+    fn go(&mut self, s: Stage, now: f64) { self.view.stop_pad(); self.fullscreen=false; self.sheet=None; self.cards.clear(); self.view.guests.reset_view(); self.last_build.clear(); self.stage = s; self.t0 = now; }
     fn start(&mut self, s: Start, now: f64) {
         self.ed = Editor::new(starter(s));
         self.ed.scene.sky.plain = self.cards.plain;
@@ -791,7 +789,7 @@ impl App {
             let w = g.size().x + if *bad { 50.0 } else { 30.0 };
             let q = Rect::from_center_size(pos2(r.center().x, y - g.size().y * 0.5 + (1.0 - a) * 14.0), vec2(w, g.size().y + 16.0));
             let q = q.translate(vec2((1.0 - a) * -24.0, 0.0));
-            p.add(cut(q, 9.0, fade(BG, a), Stroke::new(1.0, fade(Color32::from_rgb(64, 64, 70), a))));
+            p.add(cut(q, 9.0, fade(BG, a), Stroke::new(1.0, fade(LINE, a))));
             if *bad { p.text(q.left_center() + vec2(18.0, 0.0), Align2::CENTER_CENTER, ph::WARNING, font(16.0), fade(AXIS[0], a)); }
             p.galley(q.left_center() + vec2(if *bad { 34.0 } else { 15.0 }, -g.size().y * 0.5), g, Color32::BLACK);
             y -= q.height() + 8.0;
@@ -802,7 +800,7 @@ impl App {
             let g = p.layout_no_wrap(format!("Building  {}", ed.live.title), font(13.0), TEXT);
             let n = p.layout_no_wrap(format!("{} parts", ed.live.count), font(12.0), DIM);
             let q = Rect::from_center_size(pos2(r.center().x, r.top() + 30.0), vec2(g.size().x + n.size().x + 58.0, 32.0));
-            p.add(cut(q, 9.0, BG, Stroke::new(1.0, Color32::from_rgb(64, 64, 70))));
+            p.add(cut(q, 9.0, BG, Stroke::new(1.0, LINE)));
             p.circle_filled(q.left_center() + vec2(16.0, 0.0), 3.0 + (now as f32 * 6.0).sin().abs(), HOT);
             let (a, b) = (q.left_center() + vec2(28.0, -g.size().y * 0.5), q.right_center() - vec2(n.size().x + 14.0, n.size().y * 0.5));
             p.galley(a, g, TEXT);
@@ -837,7 +835,7 @@ impl App {
                 ScrollArea::vertical().max_height((ctx.screen_rect().height() * 0.87 - 90.0).clamp(60.0, 330.0)).show(ui, |ui| for (n, h) in hits.iter().enumerate() {
                     let (r, s) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
                     let on = n == *i;
-                    if s.hovered() { ui.painter().rect_filled(r, 0.0, RAISED); }
+                    if s.hovered() { ui.painter().rect_filled(r, 7.0, RAISED); }
                     if on { hilite(ui.painter(), r, 1.0); }
                     if on && ui.input(|i| i.key_pressed(Key::ArrowDown) || i.key_pressed(Key::ArrowUp)) { s.scroll_to_me(None); }
                     let c = if on { Color32::WHITE } else { TEXT };
@@ -1072,7 +1070,7 @@ impl App {
             }
             let had = self.ed.have();
             let mut route=vec![];
-            let r = if self.ed.modal.is_some() { Err("The user is in the middle of a move. Try again in a moment.".into()) } else if q.tool=="send_to_imo" || (q.tool=="scenes" && q.args["action"]=="send_to_imo") {self.imo.ai(&self.ed.scene)} else if q.tool=="screenshot" && q.args["view"].as_str().is_some_and(|v|v!="current") {
+            let r = if self.ed.modal.is_some() { Err("The user is in the middle of a move. Try again in a moment.".into()) } else if q.tool=="screenshot" && q.args["view"].as_str().is_some_and(|v|v!="current") {
                 let args=serde_json::json!({"views":[q.args["view"]],"time":q.args["time"]});
                 agent::run_tracked(&mut self.ed,"look_around",&args,&mut route)
             } else { agent::run_tracked(&mut self.ed,&q.tool,&q.args,&mut route) };
@@ -1129,13 +1127,13 @@ impl App {
         let w = (ctx.screen_rect().width() - 24.0).min(360.0);
         let mut yes = None;
         Area::new(Id::new("knock")).order(Order::Foreground).anchor(Align2::CENTER_TOP, vec2(0.0, 12.0 - (1.0 - k) * 140.0)).show(ctx, |ui| {
-            Frame::new().fill(RAISED).stroke(Stroke::new(1.0, LINE)).corner_radius(6.0).inner_margin(14.0).show(ui, |ui| {
+            Frame::new().fill(RAISED).stroke(Stroke::new(1.0, HOT)).corner_radius(14.0).inner_margin(14.0).show(ui, |ui| {
                 ui.set_width(w - 28.0);
-                ui.label(RichText::new(format!("{who} wants to connect")).font(bold(16.0)).color(Color32::WHITE));
-                ui.add(Label::new(RichText::new("It will be able to see and change your open project.").color(DIM)).wrap());
+                ui.label(RichText::new(format!("{who} quiere conectarse")).font(bold(16.0)).color(Color32::WHITE));
+                ui.add(Label::new(RichText::new("Podrá ver y cambiar tu proyecto abierto.").color(DIM)).wrap());
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if primary(ui, "Approve").clicked() { yes = Some(true); }
+                    if primary(ui, "Aceptar").clicked() { yes = Some(true); }
                     if btn(ui, "Cancel").clicked() { yes = Some(false); }
                 });
             });
@@ -1156,7 +1154,7 @@ impl App {
         if !self.link_open { return; }
         let mut open = true;
         if self.set.link_key.is_empty() { self.set.link_key = link::new_key(); }
-        Window::new(RichText::new("Jupiter 3D   /   MCP").font(bold(16.0))).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).vscroll(true).max_height((ctx.screen_rect().height()-62.).max(130.)).open(&mut open).show(ctx, |ui| {
+        Window::new(RichText::new("Jupiter 3D  ·  MCP").font(bold(16.0))).collapsible(false).resizable(false).anchor(Align2::CENTER_CENTER, Vec2::ZERO).vscroll(true).max_height((ctx.screen_rect().height()-62.).max(130.)).open(&mut open).show(ctx, |ui| {
             ui.set_width((ctx.screen_rect().width() - 40.0).min(460.0));
             ui.add_space(4.0);
             egui::Frame::new().fill(PANEL).stroke(Stroke::new(1.,HOT)).inner_margin(10.).corner_radius(9.).show(ui,|ui|{
@@ -1346,10 +1344,6 @@ impl App {
         if self.stage != Stage::Loading { self.knock(ctx, now); }
         if self.stage != Stage::Loading { self.about_window(ctx); update::window(ctx); }
         self.music_window(ctx);
-        if self.imo.open {
-            self.view.stop_pad();
-            self.imo.panel(ctx,&self.ed.scene);
-        }
         if let Some(rx)=self.download.take(){
             match rx.try_recv(){
                 Ok(Ok((path,msg)))=>{files::written(&path);self.ed.say(format!("Exported {msg}"));}
@@ -1412,7 +1406,7 @@ pub fn desktop() -> eframe::Result {
     let size = if args.iter().any(|a| a == "--phone") { [390.0, 844.0] } else { [1440.0, 900.0] };
     let files = args.into_iter().filter(|a| !a.starts_with("--")).map(PathBuf::from).collect();
     let ic = image::load_from_memory(include_bytes!("../assets/icon.png")).unwrap().to_rgba8();
-    let vp = ViewportBuilder::default().with_title("Jupiter 3D").with_app_id("real").with_inner_size(size).with_min_inner_size([360.0, 480.0]).with_icon(IconData { width: ic.width(), height: ic.height(), rgba: ic.into_raw() }).with_drag_and_drop(true);
+    let vp = ViewportBuilder::default().with_title("Jupiter 3D").with_app_id("jupiter3d").with_inner_size(size).with_min_inner_size([360.0, 480.0]).with_icon(IconData { width: ic.width(), height: ic.height(), rgba: ic.into_raw() }).with_drag_and_drop(true);
     let opts = eframe::NativeOptions { viewport: vp, renderer: eframe::Renderer::Glow, ..Default::default() };
     eframe::run_native("Jupiter 3D", opts, Box::new(move |cc| Ok(Box::new(Desk(App::new(&cc.egui_ctx, files, skip))))))
 }

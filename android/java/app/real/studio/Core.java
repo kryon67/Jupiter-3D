@@ -37,7 +37,6 @@ final class Core {
     static native void resize(float w, float h, float scale, float left, float top, float right, float bottom);
     static native void touch(int phase, int id, float x, float y);
     static native void text(String s);
-    static native void pairCode(String s);
     static native void key(int k);
     static native void picked(String kind, String path);
     static native void pause();

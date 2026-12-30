@@ -1,0 +1,43 @@
+# Abre la app en una pantalla virtual y guarda capturas en la rama "vista".
+name: Vista
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "assets/**", ".github/workflows/vista.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: vista
+  cancel-in-progress: true
+jobs:
+  vista:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { cache-on-failure: true }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libxkbcommon-dev libxkbcommon-x11-0 libgl1-mesa-dri xdotool xvfb imagemagick
+      - name: Compilar para escritorio
+        run: |
+          set -o pipefail; mkdir -p fotos
+          sed -i 's/\[390.0, 844.0\]/[844.0, 390.0]/;s/\[360.0, 480.0\]/[320.0, 280.0]/' src/lib.rs
+          cargo build --locked --bin real --config 'profile.dev.package."*".opt-level=1' --config 'profile.dev.opt-level=1' 2>&1 | tee fotos/salida.txt
+      - name: Capturas
+        run: |
+          cat > /tmp/ver.sh <<'SH'
+          export LIBGL_ALWAYS_SOFTWARE=1
+          foto() { timeout 20 import -window root -quality 88 "fotos/$1.jpg"; }
+          ver() { n=$1; shift; target/debug/real "$@" 2>>fotos/app.txt & pid=$!; sleep 16; w=$(xdotool search --onlyvisible --name "Jupiter 3D" | tail -1); xdotool windowmove "$w" 0 0; sleep 3; foto "$n"; }
+          ver inicio --phone; xdotool mousemove 140 150 click 1; sleep 3; foto lenguaje
+          xdotool key Escape; sleep 2; xdotool windowsize "$w" 390 844; sleep 5; foto inicio-vertical; kill $pid; sleep 1
+          ver editor --phone --skip-intro; xdotool windowsize "$w" 390 844; sleep 5; foto editor-vertical; kill $pid
+          SH
+          timeout 180 xvfb-run -a -s "-screen 0 1024x960x24" bash /tmp/ver.sh || true
+      - name: Guardar
+        if: always()
+        run: |
+          cd fotos; tail -400 salida.txt > s && mv s salida.txt; git init -q -b vista; git add .
+          git -c user.name=vista -c user.email=vista@users.noreply.github.com commit -qm "Capturas de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" vista

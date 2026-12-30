@@ -470,7 +470,7 @@ mod t {
         let (mut s, id) = dog();
         let count=s.get(id).unwrap().skin.as_ref().unwrap().bones.len();
         act(&mut s, id, &Act { kind:"Walk", from:0., to:2., times:None, amount:1., distance:4., dir:Vec3::ZERO }).unwrap();
-        let bytes=crate::io::imo_glb(&s).unwrap();
+        let bytes=crate::io::whole_glb(&s).unwrap();
         if let Some(path)=std::env::var_os("RUFORMA_TEST_GLB") { std::fs::write(path,&bytes).unwrap(); }
         let objects=crate::io::template_parts(&bytes).unwrap();
         let body=objects.iter().find(|o|o.skin.is_some()).unwrap();
@@ -482,7 +482,7 @@ mod t {
         assert!(objects.iter().any(|o|o.bone.is_some() && o.keys.len()>1 && o.keys.iter().any(|k|k.rot.w.abs()<0.9999)));
         let mut imported=Scene::default();
         imported.objects=objects;
-        let bytes=crate::io::imo_glb(&imported).unwrap();
+        let bytes=crate::io::whole_glb(&imported).unwrap();
         let (doc,_,_)=gltf::import_slice(&bytes).unwrap();
         assert_eq!(doc.skins().next().unwrap().joints().count(),count);
         assert!(doc.animations().next().unwrap().channels().count()>0);

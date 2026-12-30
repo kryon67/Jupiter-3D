@@ -103,7 +103,7 @@ pub fn near(q: &str) -> Vec<(f32, &'static Entry)> {
 /// A recording on Wikimedia Commons.
 #[derive(Clone, Debug, Serialize)]
 pub struct Hit { pub title: String, pub by: String, pub license: String, pub seconds: f32, #[serde(skip)] pub link: String, #[serde(skip)] pub file: String }
-const AGENT: &str = concat!("Jupiter3D/", env!("CARGO_PKG_VERSION"), " (https://real-mcp.dev)");
+const AGENT: &str = concat!("Jupiter3D/", env!("CARGO_PKG_VERSION"), " (https://github.com/kryon67/Jupiter-3D)");
 fn ask() -> ureq::Agent { ureq::AgentBuilder::new().user_agent(AGENT).timeout(Duration::from_secs(20)).redirects(3).build() }
 fn wrong(e: ureq::Error) -> String { match e { ureq::Error::Status(429, _) => "Wikimedia is busy right now. Try again in a minute, or use a built-in recording".into(), ureq::Error::Status(n, _) => format!("Wikimedia answered with error {n}"), _ => "Couldn't reach Wikimedia. Check the internet connection, or use a built-in recording".into() } }
 pub fn search(q: &str) -> R<Vec<Hit>> {

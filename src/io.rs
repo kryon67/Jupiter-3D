@@ -1022,7 +1022,7 @@ mod t {
         assert!(fit_roblox(&mut it,23).is_err());
         assert_eq!(fit_roblox(&mut it,24).unwrap(),0);
         for f in [Fmt::Rbxm,Fmt::Rbxmx] {
-            let p=std::env::temp_dir().join(format!("ruforma-pair-{}.{}",std::process::id(),f.ext()));
+            let p=std::env::temp_dir().join(format!("jupiter-pair-{}.{}",std::process::id(),f.ext()));
             export(&s,&p,f,&Default::default()).unwrap();
             let bytes=std::fs::read(&p).unwrap();
             let dom=if f==Fmt::Rbxm {rbx_binary::from_reader(&bytes[..]).unwrap()}else{rbx_xml::from_reader_default(&bytes[..]).unwrap()};
@@ -1159,38 +1159,12 @@ mod t {
     }
 }
 
-pub fn imo_glb(sc:&Scene)->Res<Vec<u8>>{
+#[cfg(test)]
+pub fn whole_glb(sc:&Scene)->Res<Vec<u8>>{
     let list=items(sc,&ExportOpts::default());
     if list.is_empty(){return Err("No visible geometry to send".into());}
     let lamps:Vec<_>=sc.objects.iter().filter(|o|o.visible&&o.lamp.is_some()).collect();
     glb(sc,&list,&lamps,1.,true)
-}
-
-#[test]
-fn studio_imo_large_mesh_preserves_triangles_and_material() {
-    let mut scene = Scene::default();
-    let mesh = build(Prim::UvSphere, &PrimOpts { seg: 128, rings: 96, ..Prim::UvSphere.defaults() });
-    let total = mesh.tri_count();
-    assert!(total > 20_000);
-    let mut o = Object::new("Paint", mesh);
-    o.mats[0].color = [1., 0., 0., 1.];
-    o.pos = Vec3::new(3., 4., 5.);
-    scene.objects.push(o);
-    let bytes = imo_glb(&scene).unwrap();
-    let (doc, _, _) = gltf::import_slice(&bytes).unwrap();
-    let root = doc.scenes().next().unwrap().nodes().next().unwrap();
-    assert_eq!(root.transform().decomposed().0, [3., 5., -4.]);
-    assert!(root.children().count() > 0);
-    let mut sent = 0;
-    for mesh in doc.meshes() {
-        for p in mesh.primitives() {
-            let n = p.indices().unwrap().count() / 3;
-            assert!(n > 0 && n <= 20_000);
-            assert_eq!(p.material().pbr_metallic_roughness().base_color_factor(), [1., 0., 0., 1.]);
-            sent += n;
-        }
-    }
-    assert_eq!(sent, total);
 }
 
 pub(crate) fn template_parts(bytes:&[u8])->Res<Vec<Object>>{

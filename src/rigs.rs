@@ -1,0 +1,88 @@
+//! The ready-made R6 and R15 characters.
+use crate::{scene::{Scene,Object},prims::{Prim,build,PrimOpts}};
+
+// Uploaded models are split at the original closed shells. The object
+// centers are in Jupiter 3D world space and joint origins are object-local.
+pub fn rig(sc:&mut Scene,r15:bool){
+    if let Ok(parts)=avatar(r15){sc.objects.extend(parts);}
+    else{block_fallback(sc,r15);}
+}
+fn avatar(r15:bool)->Result<Vec<Object>,String>{
+    let (bytes,credit):(&[u8],&str)=if r15{
+        (include_bytes!("../assets/rigs/dummy-r15.glb"),"Roblox Dummy by JessieJasmines, CC BY 4.0 · separated and rigged · https://sketchfab.com/3d-models/roblox-dummy-120a13fd10ae4829af49fde2bb3f2e46")
+    }else{
+        (include_bytes!("../assets/rigs/noob-r6.glb"),"Roblox-Noob by Roblox, CC BY 4.0 · separated and rigged · https://sketchfab.com/3d-models/roblox-noob-d5cd875b17d345b78a34d24296af0ceb")
+    };
+    let mut parts=crate::io::template_parts(bytes)?;
+    let ids:std::collections::HashMap<_,_>=parts.iter().map(|o|(o.name.clone(),o.id)).collect();
+    for o in &mut parts{
+        o.credit=credit.into();
+        let n=o.name.as_str();
+        let (side,x)=if n.starts_with("Left"){("Left",1.)}else{("Right",-1.)};
+        let (parent,point):(String,[f32;3])=match n{
+            "Torso"|"LowerTorso"=>continue,
+            "UpperTorso"=>("LowerTorso".into(),[0.,0.,2.4]),
+            "Head"=>((if r15{"UpperTorso"}else{"Torso"}).into(),[0.,0.,4.]),
+            "Left Arm"|"Right Arm"=>("Torso".into(),[x,0.,3.5]),
+            "Left Leg"|"Right Leg"=>("Torso".into(),[0.5*x,0.,2.]),
+            _ if n.ends_with("UpperArm")=>("UpperTorso".into(),[x,0.,3.55]),
+            _ if n.ends_with("LowerArm")=>(format!("{side}UpperArm"),[1.5*x,0.,3.03]),
+            _ if n.ends_with("Hand")=>(format!("{side}LowerArm"),[1.5*x,0.,2.27]),
+            _ if n.ends_with("UpperLeg")=>("LowerTorso".into(),[0.5*x,0.,2.08]),
+            _ if n.ends_with("LowerLeg")=>(format!("{side}UpperLeg"),[0.5*x,0.,1.18]),
+            _ if n.ends_with("Foot")=>(format!("{side}LowerLeg"),[0.5*x,0.,0.27]),
+            _=>return Err(format!("Unexpected rig part {n}")),
+        };
+        o.attach=Some(*ids.get(&parent).ok_or("Missing rig parent")?);
+        o.joint=glam::Vec3::from(point)-o.pos;
+    }
+    Ok(parts)
+}
+
+fn block_fallback(sc:&mut Scene,r15:bool){
+
+    let mut part=|name:&str,size:[f32;3],pos:[f32;3],parent:Option<u64>,joint:[f32;3],color:[f32;4]|{
+        let mut o=Object::new(name,build(Prim::Cube,&PrimOpts{size:size.into(),..Prim::Cube.defaults()}));
+        o.prim=Some(Prim::Cube);o.pos=pos.into();o.joint=joint.into();o.attach=parent;
+        o.mats[0].color=color;
+        let id=o.id;sc.objects.push(o);id
+    };
+    let skin=[0.98,0.72,0.39,1.];let shirt=[0.12,0.38,0.8,1.];let pants=[0.08,0.13,0.23,1.];
+    let base=if r15{part("LowerTorso",[2.,1.,0.5],[0.,0.,2.25],None,[0.;3],shirt)}
+        else{part("Torso",[2.,1.,2.],[0.,0.,3.],None,[0.;3],shirt)};
+    let upper=if r15{part("UpperTorso",[2.,1.,1.5],[0.,0.,3.25],Some(base),[0.,0.,-0.75],shirt)}else{base};
+    part("Head",[1.25,1.15,1.],[0.,0.,4.5],Some(upper),[0.,0.,-0.5],skin);
+    for (side,x) in [("Left",-1.),("Right",1.)]{
+        if r15{
+            for (limb,end,px,z,parent,col) in [("Arm","Hand",1.5*x,4.,upper,skin),("Leg","Foot",0.5*x,2.,base,pants)]{
+                let a=part(&format!("{side}Upper{limb}"),[0.98,1.,0.9],[px,0.,z-0.45],Some(parent),[0.,0.,0.45],col);
+                let b=part(&format!("{side}Lower{limb}"),[0.96,0.98,0.8],[px,0.,z-1.3],Some(a),[0.,0.,0.4],col);
+                let dy=if end=="Foot"{0.15}else{0.};
+                part(&format!("{side}{end}"),[0.96,1.+2.*dy,0.3],[px,-dy,z-1.85],Some(b),[0.,dy,0.15],col);
+            }
+        }else{
+            part(&format!("{side} Arm"),[1.,1.,2.],[1.5*x,0.,3.],Some(base),[-0.5*x,0.,0.5],skin);
+            part(&format!("{side} Leg"),[1.,1.,2.],[0.5*x,0.,1.],Some(base),[0.,0.,1.],pants);
+        }
+    }
+}
+#[test]
+fn studio_avatar_templates(){
+    for (r,n) in [(false,6),(true,15)]{
+        let mut sc=Scene::default();sc.objects=avatar(r).unwrap();
+        assert_eq!(sc.objects.iter().map(|o|o.mesh.tri_count()).sum::<usize>(),if r{2762}else{1066});
+        if !r {assert!(sc.objects.iter().all(|o|o.mats[0].tex.is_some()));}
+        for o in &sc.objects{
+            assert!(o.pos.is_finite() && o.joint.is_finite());
+            let mut cursor=o;
+            for depth in 0..=n{
+                if let Some(id)=cursor.attach{assert!(depth<n);cursor=sc.get(id).unwrap();}else{break;}
+            }
+            assert_eq!(cursor.name,if r{"LowerTorso"}else{"Torso"});
+        }
+        assert_eq!(sc.objects.len(),n);
+        assert_eq!(sc.objects.iter().filter(|o|o.attach.is_none()).count(),1);
+        for o in &sc.objects{if let Some(id)=o.attach{assert!(sc.get(id).is_some());}}
+        assert!(crate::io::whole_glb(&sc).unwrap().starts_with(b"glTF"));
+    }
+}

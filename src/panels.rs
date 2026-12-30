@@ -281,7 +281,7 @@ impl Panels {
         let n = o.mods.len();
         let (mut del, mut mv, mut app) = (None, None, None);
         for i in 0..n {
-            ui.push_id(i, |ui| egui::Frame::new().fill(BG).stroke(Stroke::new(1.0, LINE)).corner_radius(0).inner_margin(9).show(ui, |ui| {
+            ui.push_id(i, |ui| egui::Frame::new().fill(BG).stroke(Stroke::new(1.0, LINE)).corner_radius(9).inner_margin(9).show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 let md = &mut o.mods[i];
                 ui.horizontal(|ui| {
@@ -339,7 +339,7 @@ impl Panels {
         for i in 0..o.mats.len() {
             let (r, s) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::click());
             let on = i == self.mat;
-            if s.hovered() { ui.painter().rect_filled(r, 0.0, RAISED); }
+            if s.hovered() { ui.painter().rect_filled(r, 7.0, RAISED); }
             hilite(ui.painter(), r, ui.ctx().animate_bool_with_time(s.id.with("on"), on, 0.16));
             let c = o.mats[i].color;
             ui.painter().circle(r.left_center() + vec2(18.0, 0.0), 8.5, Rgba::from_rgb(c[0].powf(2.2), c[1].powf(2.2), c[2].powf(2.2)), Stroke::new(1.0, Color32::from_white_alpha(50)));

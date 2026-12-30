@@ -217,10 +217,6 @@ mod android {
     }
     #[no_mangle] pub extern "system" fn Java_app_real_studio_Core_resize(_: JNIEnv, _: JClass, w: jfloat, h: jfloat, s: jfloat, l: jfloat, t: jfloat, r: jfloat, b: jfloat) { resize(w, h, s, [l, t, r, b]); }
     #[no_mangle] pub extern "system" fn Java_app_real_studio_Core_touch(_: JNIEnv, _: JClass, phase: jint, id: jint, x: jfloat, y: jfloat) { touch(phase, id as u64, x, y); }
-    #[no_mangle] pub extern "system" fn Java_app_real_studio_Core_pairCode(mut env: JNIEnv, _: JClass, s: JString) {
-        let code = st(&mut env, &s);
-        with(|a| { a.app.imo.pair(&code); a.ctx.request_repaint(); });
-    }
     #[no_mangle] pub extern "system" fn Java_app_real_studio_Core_text(mut env: JNIEnv, _: JClass, s: JString) { let s = st(&mut env, &s); text(s); }
     #[no_mangle] pub extern "system" fn Java_app_real_studio_Core_key(_: JNIEnv, _: JClass, k: jint) { key(k); }
     #[no_mangle] pub extern "system" fn Java_app_real_studio_Core_picked(mut env: JNIEnv, _: JClass, kind: JString, p: JString) { let (k, p) = (st(&mut env, &kind), st(&mut env, &p)); picked(&k, p.into()); }

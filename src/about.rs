@@ -11,7 +11,7 @@ const TEXT_BLOCKS: [(&str, &str); 7] = [
     ("Terms of use", "The app is provided as is, without any warranty, as far as the law allows. Save copies of important work. Only import and share files you have the right to use."),
     ("Your files and AI", "Projects are saved on your device. If you connect an AI, the app exchanges scene details, screenshots and videos with it through the server you set. Approve only an AI you trust."),
     ("Crash dummy", "\"Crash Dummy\" by robomax (sketchfab.com/robomax), CC BY-NC 4.0 (creativecommons.org/licenses/by-nc/4.0). Non-commercial use only."),
-    ("Other credits", "Fonts and sounds keep their own licences. Minecraft is a trademark of Mojang. This app is not affiliated with Mojang."),
+    ("Other credits", "Fonts and sounds keep their own licences."),
 ];
 
 impl App {
