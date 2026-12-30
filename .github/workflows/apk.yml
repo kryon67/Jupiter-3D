@@ -1,0 +1,56 @@
+name: Compilar APK
+on:
+  push:
+    branches: [main]
+    paths: ["src/**", "vendor/**", "assets/**", "android/**", "build.rs", "Cargo.*", ".github/workflows/apk.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+  checks: write
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: rustup update stable --no-self-update && rustup target add aarch64-linux-android armv7-linux-androideabi
+      - uses: Swatinem/rust-cache@v2
+        with: { cache-on-failure: true }
+      - name: Compilar
+        env: { KEYSTORE_B64: "${{ secrets.KEYSTORE_B64 }}" }
+        run: |
+          set -o pipefail
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          v="${v%.*}.${{ github.run_number }}"; echo "V=$v" >> "$GITHUB_ENV"
+          # El numero de compilacion es el ultimo de la version, para que la app sepa si hay una nueva.
+          sed -i "0,/^version = .*/s//version = \"$v\"/" Cargo.toml
+          sed -i "s/versionCode=\"[0-9]*\"/versionCode=\"${{ github.run_number }}\"/;s/versionName=\"[^\"]*\"/versionName=\"$v\"/" android/AndroidManifest.xml
+          # Android solo actualiza encima si la firma es la misma: por eso va en un secreto.
+          if [ -n "$KEYSTORE_B64" ]; then mkdir -p target/apk && printf '%s' "$KEYSTORE_B64" | base64 -di > target/apk/debug.keystore; echo "NOTA=" >> "$GITHUB_ENV"; else echo "NOTA=Sin firma fija: para pasar a otra version hay que desinstalar antes." >> "$GITHUB_ENV"; fi
+          unset KEYSTORE_B64
+          sdkmanager=$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager
+          ls "$ANDROID_HOME/platforms/android-35" "$ANDROID_HOME/build-tools/35.0.0" >/dev/null 2>&1 || (yes || true) | $sdkmanager "platforms;android-35" "build-tools;35.0.0" >/dev/null
+          export ANDROID_JAR=$ANDROID_HOME/platforms/android-35/android.jar BUILD_TOOLS=$ANDROID_HOME/build-tools/35.0.0 NDK=${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}
+          ABIS="arm64-v8a armeabi-v7a" bash android/build.sh 2>&1 | tee salida.txt
+          "$BUILD_TOOLS/aapt" dump badging target/real.apk > badging.txt
+          grep -F "package: name='io.github.kryon67.jupiter3d'" badging.txt
+          grep -F "launchable-activity: name='app.real.studio.MainActivity'" badging.txt
+          for abi in arm64-v8a armeabi-v7a; do unzip -t target/real.apk "lib/$abi/libreal.so"; done
+          mv target/real.apk Jupiter-3D.apk; sha256sum Jupiter-3D.apk > SHA256SUMS.txt
+      - name: Guardar el error
+        if: failure()
+        run: |
+          grep -vE "^ *(Compiling|Downloaded|Downloading)" salida.txt | grep -E -A14 "^error" | head -400 > e.txt; tail -40 salida.txt >> e.txt
+          python3 - <<'P'
+          import json,os,urllib.request
+          t=open('e.txt').read()[:60000]
+          r=urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/check-runs",json.dumps({"name":"error-apk","head_sha":os.environ['GITHUB_SHA'],"status":"completed","conclusion":"neutral","output":{"title":"error","summary":"ver texto","text":"```\n"+t+"\n```"}}).encode(),{"Authorization":"Bearer "+os.environ['GH_TOKEN'],"Accept":"application/vnd.github+json"})
+          urllib.request.urlopen(r)
+          P
+      - name: Publicar
+        run: gh release create "v$V" Jupiter-3D.apk SHA256SUMS.txt --target "$GITHUB_SHA" --title "Júpiter 3D $V" --notes "Android 8 o mas nuevo, de 32 y 64 bits. $NOTA"
