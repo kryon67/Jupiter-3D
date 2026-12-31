@@ -1159,7 +1159,7 @@ mod t {
     }
 }
 
-#[cfg(test)]
+
 pub fn whole_glb(sc:&Scene)->Res<Vec<u8>>{
     let list=items(sc,&ExportOpts::default());
     if list.is_empty(){return Err("No visible geometry to send".into());}
