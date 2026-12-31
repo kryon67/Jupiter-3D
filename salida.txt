@@ -1,0 +1,119 @@
+    Updating crates.io index
+   Compiling rustpython-host_env v0.6.0 (/home/runner/work/Jupiter-3D/Jupiter-3D/vendor/rustpython-host_env)
+   Compiling real v1.0.0 (/home/runner/work/Jupiter-3D/Jupiter-3D)
+   Compiling rustpython-vm v0.6.0
+warning: unnecessary parentheses around `match` scrutinee expression
+   --> src/ribbon.rs:167:24
+    |
+167 |             _ => match (match self.ed.mode {Mode::Edit=>2,Mode::Sculpt=>3,_=>0}) {
+    |                        ^                                                       ^
+    |
+    = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default
+help: remove these parentheses
+    |
+167 -             _ => match (match self.ed.mode {Mode::Edit=>2,Mode::Sculpt=>3,_=>0}) {
+167 +             _ => match match self.ed.mode {Mode::Edit=>2,Mode::Sculpt=>3,_=>0} {
+    |
+
+warning: fields `sun_drag` and `song` are never read
+   --> src/lib.rs:140:5
+    |
+108 | struct App {
+    |        --- fields in this struct
+...
+140 |     sun_drag: bool,
+    |     ^^^^^^^^
+...
+153 |     song: (f64, u32),
+    |     ^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: methods `song_note` and `sun_window` are never used
+   --> src/lib.rs:355:8
+    |
+200 | impl App {
+    | -------- methods in this implementation
+...
+355 |     fn song_note(&mut self, ctx: &Context, now: f64) {
+    |        ^^^^^^^^^
+...
+584 |     fn sun_window(&mut self, ctx: &Context) {
+    |        ^^^^^^^^^^
+
+warning: variants `Effect`, `Base`, `Shadows`, and `Lighting` are never constructed
+ --> src/cmds.rs:9:112
+  |
+8 | ...um C {
+  |       - variants in this enum
+9 | ...w, Open, Save, SaveAs, Import, Export, Menu, Undo, Redo, Search, AddMenu, Sound, Music, Link, Keys, Vfx, Effect(u8), FxPlay, Anim, AddKey, Attach, Detach, Record, Sfx, AddRef, Refs, Lamp(bool), Base, Shadows, Lighting,
+  |                                                                                                             ^^^^^^                                                                                   ^^^^  ^^^^^^^  ^^^^^^^^
+  |
+  = note: `C` has derived impls for the traits `Debug` and `Clone`, but these are intentionally ignored during dead code analysis
+
+warning: function `fx_icon` is never used
+   --> src/cmds.rs:162:8
+    |
+162 | pub fn fx_icon(n: &str) -> &'static str {
+    |        ^^^^^^^
+
+warning: method `add_effect` is never used
+   --> src/editor.rs:680:12
+    |
+158 | impl Editor {
+    | ----------- method in this implementation
+...
+680 |     pub fn add_effect(&mut self, name: &str) {
+    |            ^^^^^^^^^^
+
+warning: field `layer` is never read
+  --> src/panels.rs:10:220
+   |
+10 | ...ct Panels { pub props_hidden: bool, pub explorer_hidden: bool, pub tab: Tab, sculpting: bool, filter: String, rename: Option<(u64, String)>, snap: Option<Snap>, open: bool, mat: usize, drag_from: Option<usize>, layer: u...
+   |       ------ field in this struct                                                                                                                                                                                     ^^^^^
+
+warning: associated items `presets` and `effect` are never used
+   --> src/panels.rs:154:8
+    |
+ 43 | impl Panels {
+    | ----------- associated items in this implementation
+...
+154 |     fn presets(ui: &mut Ui, act: &mut Option<C>) {
+    |        ^^^^^^^
+...
+168 |     fn effect(&mut self, ui: &mut Ui, o: &mut Object) -> Option<&'static str> {
+    |        ^^^^^^
+
+warning: constant `SIZE` is never used
+ --> src/tex.rs:5:11
+  |
+5 | pub const SIZE: usize = 512;
+  |           ^^^^
+
+warning: method `draw` is never used
+   --> src/tex.rs:133:12
+    |
+123 | impl Texture {
+    | ------------ method in this implementation
+...
+133 |     pub fn draw(&self) -> Vec<u8> {
+    |            ^^^^
+
+warning: associated constant `ALL` is never used
+ --> src/vfx.rs:9:23
+  |
+9 | impl Look { pub const ALL: [Look; 7] = [Look::Soft, Look::Spark, Look::Smoke, Look::Flame, Look::Star, Look::Ring, Look::Square]; }
+  | ---------             ^^^
+  | |
+  | associated constant in this implementation
+
+warning: associated constant `ALL` is never used
+  --> src/vfx.rs:13:25
+   |
+13 | impl Source { pub const ALL: [Source; 5] = [Source::Point, Source::Disc, Source::Ring, Source::Ball, Source::Box]; }
+   | -----------             ^^^
+   | |
+   | associated constant in this implementation
+
+warning: `real` (lib) generated 12 warnings (run `cargo fix --lib -p real` to apply 1 suggestion)
+    Finished `release` profile [optimized] target(s) in 2m 29s
