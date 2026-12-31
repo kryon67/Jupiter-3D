@@ -1,0 +1,28 @@
+# Compila Jupiter 3D para Linux y deja el programa en la rama "escritorio".
+name: Escritorio
+on:
+  push:
+    branches: [taller]
+permissions:
+  contents: write
+concurrency:
+  group: escritorio
+  cancel-in-progress: true
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { cache-on-failure: true, shared-key: escritorio }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libasound2-dev libxkbcommon-dev
+      - run: |
+          set -o pipefail; mkdir -p sal
+          cargo build --locked --release --bin real 2>&1 | tee sal/salida.txt
+          cp target/release/real sal/real && gzip -9 sal/real && split -b 40m sal/real.gz sal/real.gz. && rm sal/real.gz
+      - if: always()
+        run: |
+          cd sal; tail -300 salida.txt > s && mv s salida.txt; git init -q -b escritorio; git add .
+          git -c user.name=escritorio -c user.email=escritorio@users.noreply.github.com commit -qm "Linux de $GITHUB_SHA"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" escritorio

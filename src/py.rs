@@ -447,7 +447,7 @@ fn interpret_inner(code:&str,scene:Scene,phase:&dyn Fn(&str),commit:impl FnOnce(
     DESK.with_borrow_mut(|d| *d = Desk { scene, ..Default::default() });
     let (stop, hears) = vm::signal::user_signal_channel();
     let (done, wait) = mpsc::channel::<()>();
-    std::thread::spawn(move || if let Err(mpsc::RecvTimeoutError::Timeout) = wait.recv_timeout(Duration::from_secs(LONGEST)) { let _ = stop.send(Box::new(|vm| Err(vm.new_exception_msg(vm.ctx.exceptions.keyboard_interrupt.to_owned(), format!("it ran for more than {LONGEST} seconds").into())))); });
+    std::thread::spawn(move || if let Err(mpsc::RecvTimeoutError::Timeout) = wait.recv_timeout(Duration::from_secs(if std::env::var_os("JUPITER_LONG").is_some() { 3600 } else { LONGEST })) { let _ = stop.send(Box::new(|vm| Err(vm.new_exception_msg(vm.ctx.exceptions.keyboard_interrupt.to_owned(), format!("it ran for more than {LONGEST} seconds").into())))); });
     phase("interpreter startup / VM context");
     let b = vm::Interpreter::builder(Default::default());
     phase("interpreter startup / native bindings");

@@ -1398,6 +1398,32 @@ pub fn desktop() -> eframe::Result {
             match r { Ok(s) => println!("Wrote {s}"), Err(e) => { eprintln!("{e}"); std::process::exit(1); } }
             return Ok(());
         }
+        // Works through a list of tool calls without a window: real --work jobs.json folder
+        Some("--work") => {
+            let r = (|| -> Result<(), String> {
+                let (a, b) = (args.get(1).ok_or(HELP)?, PathBuf::from(args.get(2).ok_or(HELP)?));
+                let list: Vec<serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(a).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+                let _ = std::fs::create_dir_all(&b);
+                let mut ed = Editor::new(Scene::default());
+                for (n, j) in list.iter().enumerate() {
+                    if let Some(f) = j["open"].as_str() { ed = Editor::new(Scene::load(Path::new(f)).map_err(|e| e.to_string())?); continue; }
+                    if let Some(f) = j["import"].as_str() { ed.scene.objects.extend(io::import(Path::new(f))?); continue; }
+                    if let Some(f) = j["save"].as_str() { ed.scene.save(&b.join(f)).map_err(|e| e.to_string())?; continue; }
+                    if let Some(f) = j["export"].as_str() { let bytes = io::whole_glb(&ed.scene)?; std::fs::write(b.join(f), bytes).map_err(|e| e.to_string())?; continue; }
+                    let tool = j["tool"].as_str().ok_or("a job needs tool, open, import, save or export")?;
+                    let mut a = j["args"].clone();
+                    if let Some(f) = j["file"].as_str() { a["code"] = std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}"))?.into(); }
+                    let t0 = std::time::Instant::now();
+                    let (e, t, i) = model_job(ed, tool, &a, false).map_err(|e| format!("job {n} {tool}: {e}"))?;
+                    ed = e;
+                    println!("--- {n} {tool} {:.1}s\n{t}", t0.elapsed().as_secs_f32());
+                    if let Some(i) = i { use base64::Engine; let i = i.rsplit(',').next().unwrap_or("").to_string(); let d = base64::engine::general_purpose::STANDARD.decode(i).map_err(|e| e.to_string())?; std::fs::write(b.join(j["pic"].as_str().map_or(format!("{n}.jpg"), String::from)), d).map_err(|e| e.to_string())?; }
+                }
+                Ok(())
+            })();
+            if let Err(e) = r { eprintln!("{e}"); std::process::exit(1); }
+            return Ok(());
+        }
         _ => {}
     }
     let skip = args.iter().any(|a| a == "--skip-intro");
